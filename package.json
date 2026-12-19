@@ -1,0 +1,24 @@
+{
+  "name": "salonos",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.26.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "infra:up": "bash scripts/infra.sh up",
+    "infra:down": "bash scripts/infra.sh down",
+    "infra:status": "bash scripts/infra.sh status",
+    "dev": "concurrently -n api,worker,web -c blue,magenta,green \"pnpm --filter @salonos/api dev\" \"pnpm --filter @salonos/api dev:worker\" \"pnpm --filter @salonos/web dev\"",
+    "seed": "pnpm --filter @salonos/api seed",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build"
+  },
+  "devDependencies": {
+    "concurrently": "10.1.0",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}
