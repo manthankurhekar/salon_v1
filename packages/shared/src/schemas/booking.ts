@@ -7,6 +7,8 @@ export const availabilityQuery = z.object({
   date: dateStr,
   serviceIds: idList,
   stylistId: stylistChoice.default('any'),
+  /** rescheduling: the logged-in customer's own booking, whose time counts as free */
+  excludeAppointmentId: objectId.optional(),
 });
 
 export const availabilityDatesQuery = z.object({
@@ -14,6 +16,7 @@ export const availabilityDatesQuery = z.object({
   days: z.coerce.number().int().min(1).max(31).default(7),
   serviceIds: idList,
   stylistId: stylistChoice.default('any'),
+  excludeAppointmentId: objectId.optional(),
 });
 
 // ---------- customer bookings ----------

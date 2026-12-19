@@ -145,3 +145,23 @@ describe('bad requests', () => {
     expect(r.body.error.code).toBe('BAD_REQUEST');
   });
 });
+
+describe('availability while rescheduling', () => {
+  it("counts the customer's own booking as free, but only for that customer", async () => {
+    const c = await makeCustomer();
+    const other = await makeCustomer();
+    const id = (await bookRohan(c.token, ist(TOMORROW, '11:00'))).body.id as string;
+    const grid = (token?: string) => {
+      const req = http()
+        .get(`/api/v1/salons/${fx.slug}/availability`)
+        .query({ date: TOMORROW, serviceIds: fx.services.haircut, stylistId: fx.stylists.rohan, excludeAppointmentId: id });
+      if (token) req.set(bearer(token));
+      return req;
+    };
+    const at = (body: { slots: Array<{ time: string; available: boolean }> }, time: string) => body.slots.find((s) => s.time === time)?.available;
+    expect(at((await grid(c.token)).body, '11:00')).toBe(true);
+    expect(at((await grid(c.token)).body, '11:15')).toBe(true);
+    expect(at((await grid(other.token)).body, '11:00')).toBe(false);
+    expect(at((await grid()).body, '11:00')).toBe(false);
+  });
+});

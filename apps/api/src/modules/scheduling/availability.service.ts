@@ -1,5 +1,6 @@
 import { addDaysToDate, todayIn, utcToZoned, type AvailabilityDateDTO, type AvailabilityDTO, type SlotDTO } from '@salonos/shared';
 import { clock } from '../../lib/clock';
+import { Appointment } from '../appointments/appointment.model';
 import { Errors } from '../../lib/errors';
 import type { SalonDoc } from '../salons/salon.model';
 import { computeDay, type DayResult } from './engine';
@@ -31,12 +32,24 @@ async function stylistsFor(salon: SalonDoc, stylistId: string) {
   return one;
 }
 
-export async function getAvailability(slug: string, q: { date: string; serviceIds: string[]; stylistId: string }): Promise<AvailabilityDTO> {
+/** The booking to leave out (only the customer's own, in this salon); anything else is ignored. */
+async function ownExclusion(salonId: string, appointmentId: string | undefined, customerUserId: string | null): Promise<string | undefined> {
+  if (!appointmentId || !customerUserId) return undefined;
+  const mine = await Appointment.exists({ _id: appointmentId, salonId, 'customer.userId': customerUserId });
+  return mine ? appointmentId : undefined;
+}
+
+export async function getAvailability(
+  slug: string,
+  q: { date: string; serviceIds: string[]; stylistId: string; excludeAppointmentId?: string },
+  customerUserId: string | null = null,
+): Promise<AvailabilityDTO> {
   const salon = await getActiveSalonBySlug(slug);
+  const excludeAppointmentId = await ownExclusion(String(salon._id), q.excludeAppointmentId, customerUserId);
   const services = await loadServices(String(salon._id), q.serviceIds);
   const stylists = await stylistsFor(salon, q.stylistId);
   const { start, end } = dayBounds(q.date, salon.timezone);
-  const occupied = await loadOccupied(stylists.map((s) => String(s._id)), start, end);
+  const occupied = await loadOccupied(stylists.map((s) => String(s._id)), start, end, { excludeAppointmentId });
   const day = computeDay({
     date: q.date,
     now: clock.now(),
@@ -64,9 +77,11 @@ export async function getAvailability(slug: string, q: { date: string; serviceId
 /** Which days in the date strip have any free time (one slot-block query for the whole range). */
 export async function getAvailabilityDates(
   slug: string,
-  q: { from?: string; days: number; serviceIds: string[]; stylistId: string },
+  q: { from?: string; days: number; serviceIds: string[]; stylistId: string; excludeAppointmentId?: string },
+  customerUserId: string | null = null,
 ): Promise<AvailabilityDateDTO[]> {
   const salon = await getActiveSalonBySlug(slug);
+  const excludeAppointmentId = await ownExclusion(String(salon._id), q.excludeAppointmentId, customerUserId);
   const services = await loadServices(String(salon._id), q.serviceIds);
   const stylists = await stylistsFor(salon, q.stylistId);
   const now = clock.now();
@@ -76,6 +91,7 @@ export async function getAvailabilityDates(
     stylists.map((s) => String(s._id)),
     dayBounds(from, salon.timezone).start,
     dayBounds(last, salon.timezone).end,
+    { excludeAppointmentId },
   );
   const engineSalon = toEngineSalon(salon);
   const engineStylists = stylists.map(toEngineStylist);
