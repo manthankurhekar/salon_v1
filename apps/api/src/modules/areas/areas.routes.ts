@@ -1,4 +1,9 @@
 import { ApiRouter } from '../../lib/http';
+import * as c from './areas.controller';
 
-/** Lookup: GET /areas, GET /promotions/active. (stub — filled in by its module) */
-export const areasRouter = new ApiRouter();
+const tag = 'Lookup';
+
+/** Lookup: GET /areas, GET /promotions/active. Public. */
+export const areasRouter = new ApiRouter()
+  .route({ method: 'get', path: '/areas', tag, summary: 'City areas for the location picker', handler: c.areas })
+  .route({ method: 'get', path: '/promotions/active', tag, summary: 'Home banner offers valid today', handler: c.promotions });

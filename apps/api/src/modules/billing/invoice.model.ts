@@ -23,9 +23,14 @@ const invoiceSchema = new Schema(
 );
 invoiceSchema.index({ salonId: 1, number: 1 }, { unique: true, name: 'uniq_salon_invoice_number' });
 invoiceSchema.index({ salonId: 1, createdAt: -1 });
+// One LIVE invoice per booking. Void invoices are left out, so a booking can be billed again after a void.
 invoiceSchema.index(
   { appointmentId: 1 },
-  { unique: true, name: 'uniq_invoice_appointment', partialFilterExpression: { appointmentId: { $type: 'objectId' } } },
+  {
+    unique: true,
+    name: 'uniq_invoice_appointment',
+    partialFilterExpression: { appointmentId: { $type: 'objectId' }, status: { $in: ['draft', 'paid'] } },
+  },
 );
 
 export type InvoiceDoc = InferSchemaType<typeof invoiceSchema> & { _id: Types.ObjectId; createdAt: Date };

@@ -11,6 +11,7 @@ import { logger } from './lib/logger';
 import { openApiRegistry } from './lib/http';
 import { getRedis } from './lib/redis';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { keepWebhookRawBody } from './modules/notifications/webhooks.routes';
 import { apiRouters } from './routes';
 
 let cachedDoc: unknown = null;
@@ -37,7 +38,7 @@ export function createApp(): Express {
   app.use(helmet({ contentSecurityPolicy: false }));
   const origins = env.WEB_ORIGIN.split(',').map((s) => s.trim());
   app.use(cors({ origin: origins, credentials: true }));
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '100kb', verify: keepWebhookRawBody }));
   app.use(cookieParser());
   if (!isTest) app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/v1/health' } }));
 

@@ -401,6 +401,14 @@ export interface InvoiceDTO {
 }
 
 // ---------------- business model ----------------
+/** GET /biz/salons/:salonId/plan: the salon's current plan and the plans it could move to */
+export interface SalonPlanDTO {
+  current: PlanDTO | null;
+  subscription: { status: 'trial' | 'active' | 'past_due' | 'cancelled'; currentPeriodEnd: string | null };
+  featuredUntil: string | null;
+  plans: PlanDTO[];
+}
+
 export interface PlanDTO {
   id: string;
   code: string;

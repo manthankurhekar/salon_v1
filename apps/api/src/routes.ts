@@ -12,6 +12,7 @@ import { customersRouter } from './modules/customers/customers.routes';
 import { billingRouter } from './modules/billing/billing.routes';
 import { adminRouter } from './modules/business/admin.routes';
 import { couponsRouter } from './modules/business/coupons.routes';
+import { plansRouter } from './modules/business/plans.routes';
 import { availabilityRouter } from './modules/scheduling/availability.routes';
 import { bookingsRouter } from './modules/appointments/bookings.routes';
 import { appointmentsBizRouter } from './modules/appointments/appointments.biz.routes';
@@ -35,6 +36,7 @@ export const apiRouters: ApiRouter[] = [
   billingRouter,
   adminRouter,
   couponsRouter,
+  plansRouter,
   availabilityRouter,
   bookingsRouter,
   appointmentsBizRouter,

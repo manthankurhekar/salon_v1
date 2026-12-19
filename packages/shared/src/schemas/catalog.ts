@@ -4,16 +4,18 @@ import { dateStr, indianPhone, objectId, paise, slotTimeStr, weekday } from './c
 import { password } from './auth';
 
 // ---------- services ----------
-export const createServiceBody = z.strictObject({
+const serviceFields = {
   name: z.string().trim().min(2).max(80),
   category: z.enum(SERVICE_CATEGORIES),
   durationMin: z.number().int().min(5).max(480).refine((n) => n % 5 === 0, 'Use 5-minute steps'),
   pricePaise: paise,
-  gender: z.enum(SERVICE_GENDERS).default('unisex'),
+  gender: z.enum(SERVICE_GENDERS),
   description: z.string().trim().max(500).optional(),
   sortOrder: z.number().int().min(0).max(1000).optional(),
-});
-export const updateServiceBody = createServiceBody.partial().extend({ active: z.boolean().optional() });
+};
+export const createServiceBody = z.strictObject({ ...serviceFields, gender: serviceFields.gender.default('unisex') });
+/** No defaults here: a PATCH that leaves a field out must not reset it (Zod's .partial() keeps .default()). */
+export const updateServiceBody = z.strictObject(serviceFields).partial().extend({ active: z.boolean().optional() });
 
 // ---------- staff ----------
 export const workingDayInput = z
