@@ -55,6 +55,11 @@ export function toAppointmentDTO(a: AppointmentDoc, l: AppointmentLookups, now: 
     canCustomerChange: changeable,
     changeDeadline: deadline.toISOString(),
     reviewed: !!a.reviewed,
+    cancellation:
+      a.cancellation?.by && a.cancellation.at
+        ? { by: a.cancellation.by, reason: a.cancellation.reason ?? null, at: a.cancellation.at.toISOString() }
+        : null,
+    history: (a.history ?? []).map((h) => ({ at: (h.at ?? a.createdAt).toISOString(), action: h.action ?? '', note: h.note ?? null })),
     createdAt: a.createdAt.toISOString(),
   };
 }

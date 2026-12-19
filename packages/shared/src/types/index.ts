@@ -294,6 +294,10 @@ export interface AppointmentDTO {
   /** last moment the customer can cancel/reschedule */
   changeDeadline: string;
   reviewed: boolean;
+  /** set when cancelled or rejected */
+  cancellation: { by: 'customer' | 'salon' | 'system'; reason: string | null; at: string } | null;
+  /** oldest first. action: 'created:<status>' | a status the booking moved to | 'rescheduled' (note = the old start, UTC) */
+  history: Array<{ at: string; action: string; note: string | null }>;
   createdAt: string;
 }
 
