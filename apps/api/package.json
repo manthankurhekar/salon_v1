@@ -8,7 +8,7 @@
     "dev:worker": "tsx watch --env-file-if-exists=../../.env src/worker.ts",
     "start": "node --env-file-if-exists=../../.env dist/server.js",
     "start:worker": "node --env-file-if-exists=../../.env dist/worker.js",
-    "build": "tsup src/server.ts src/worker.ts --format esm --target node22 --clean --no-splitting --noExternal @salonos/shared",
+    "build": "tsup",
     "seed": "tsx --env-file-if-exists=../../.env scripts/seed.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
