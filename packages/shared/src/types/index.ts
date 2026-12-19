@@ -439,3 +439,74 @@ export interface NotificationDTO {
   sentAt: string | null;
   error: string | null;
 }
+
+// ---------------- added for module contracts ----------------
+/** POST /biz/salons: the new salon plus a fresh access token that carries the salonId */
+export interface CreateSalonResponse {
+  salon: OwnerSalonDTO;
+  accessToken: string;
+  expiresIn: number;
+}
+
+/** hours / holidays / staff schedule / time-off changes: saved, plus bookings that now clash (never auto-cancelled) */
+export interface SalonWithClashes extends ClashWarning {
+  salon: OwnerSalonDTO;
+}
+
+export interface StaffWithClashes extends ClashWarning {
+  staff: StaffDTO;
+}
+
+/** premium analytics (plan feature premiumAnalytics) */
+export interface AnalyticsSummaryDTO {
+  from: string;
+  to: string;
+  revenuePaise: number;
+  completedCount: number;
+  onlineSharePct: number;
+  revenueByDay: Array<{ date: string; revenuePaise: number; count: number }>;
+  topServices: Array<{ name: string; count: number; revenuePaise: number }>;
+  busiestHours: Array<{ hour: number; count: number }>;
+}
+
+export interface ListingProductDTO {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'featured' | 'premium';
+  placement: 'home_popular' | 'search_top';
+  pricePaise: number;
+  durationDays: number;
+  active: boolean;
+}
+
+export interface CommissionRuleDTO {
+  id: string;
+  scope: 'global' | 'plan' | 'salon';
+  planId: string | null;
+  salonId: string | null;
+  source: 'online';
+  type: 'percent' | 'flat';
+  valueBps: number | null;
+  valuePaise: number | null;
+  capPaise: number | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  active: boolean;
+}
+
+export interface CouponDTO {
+  id: string;
+  code: string;
+  type: 'percent' | 'flat';
+  valueBps: number | null;
+  valuePaise: number | null;
+  maxDiscountPaise: number | null;
+  minOrderPaise: number | null;
+  firstBookingOnly: boolean;
+  validFrom: string;
+  validTo: string;
+  usageLimit: number | null;
+  usedCount: number;
+  active: boolean;
+}

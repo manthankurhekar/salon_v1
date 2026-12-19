@@ -15,12 +15,13 @@ export function http() {
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
+// Unique within this test process even when many are created at the same millisecond.
+const phoneBase = Math.floor(Math.random() * 90000) + 10000;
 let phoneSeq = 0;
-/** A unique valid Indian mobile per call: +9190000xxxxx */
+/** A unique valid Indian mobile per call: +919<5 random digits><4-digit counter> */
 export function uniquePhone(): string {
   phoneSeq += 1;
-  const n = (Date.now() % 100000) * 10 + (phoneSeq % 10);
-  return `+919${String(n % 1_000_000_000).padStart(9, '0')}`;
+  return `+919${phoneBase}${String(phoneSeq).padStart(4, '0')}`;
 }
 
 /** Freeze "now" for services that use clock.now(). Returns the Date. */

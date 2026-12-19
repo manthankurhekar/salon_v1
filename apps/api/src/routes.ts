@@ -18,6 +18,7 @@ import { appointmentsBizRouter } from './modules/appointments/appointments.biz.r
 import { walkinsRouter } from './modules/walkins/walkins.routes';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes';
 import { webhooksRouter } from './modules/notifications/webhooks.routes';
+import { notificationsRouter } from './modules/notifications/notifications.routes';
 
 /** Every module router, mounted under /api/v1. Add new routers here. */
 export const apiRouters: ApiRouter[] = [
@@ -40,4 +41,5 @@ export const apiRouters: ApiRouter[] = [
   walkinsRouter,
   dashboardRouter,
   webhooksRouter,
+  notificationsRouter,
 ];

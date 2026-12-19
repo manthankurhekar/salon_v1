@@ -56,8 +56,10 @@ export function endpoint<S extends Schemas>(schemas: S, fn: (ctx: Ctx<S>) => unk
       res,
     } as Ctx<S>);
     if (res.headersSent) return;
+    // a controller may override the route's status via res.locals.status (e.g. 200 for an idempotent replay)
+    const code = typeof res.locals.status === 'number' ? res.locals.status : status;
     if (result === undefined) res.status(204).end();
-    else res.status(status).json(result);
+    else res.status(code).json(result);
   };
 }
 
