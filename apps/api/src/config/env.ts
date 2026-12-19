@@ -8,7 +8,8 @@ const flag = z
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    API_PORT: z.coerce.number().int().default(4000),
+    // hosts like Render tell the app which port to use in PORT
+    API_PORT: z.coerce.number().int().default(Number(process.env.PORT) || 4000),
     WEB_ORIGIN: z.string().default('http://localhost:5173'),
     MONGO_URL: z.string().min(1, 'MONGO_URL is required'),
     REDIS_URL: z.string().default('redis://127.0.0.1:6390'),
@@ -26,15 +27,25 @@ const schema = z
     RAZORPAY_KEY_ID: z.string().default(''),
     RAZORPAY_KEY_SECRET: z.string().default(''),
     RAZORPAY_WEBHOOK_SECRET: z.string().default(''),
-    QUEUE_DRIVER: z.enum(['bullmq', 'inline']).default('bullmq'),
+    /** bullmq = Redis + separate worker; local = jobs run inside the API process (one server, no Redis); inline = tests */
+    QUEUE_DRIVER: z.enum(['bullmq', 'local', 'inline']).default('bullmq'),
     RATE_LIMIT_STORE: z.enum(['redis', 'memory']).default('redis'),
     /** Express 'trust proxy': which proxy may set X-Forwarded-For. 'loopback' = only a proxy on this machine (Vite in dev). */
     TRUST_PROXY: z.string().default('loopback'),
+    /**
+     * Public demo: login codes are shown on screen and messages are printed to the log, even in production.
+     * Anyone can log in as any phone number. Never turn this on for real customers.
+     */
+    DEMO_MODE: flag,
+    /** Serve the built web app (apps/web/dist) from the API, so site and API share one address (needed for login cookies). */
+    WEB_DIST_DIR: z.string().default(''),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   })
   .superRefine((e, ctx) => {
     if (e.NODE_ENV === 'production') {
-      if (e.OTP_PROVIDER === 'console') ctx.addIssue({ code: 'custom', message: 'OTP_PROVIDER=console is not allowed in production' });
+      if (e.OTP_PROVIDER === 'console' && !e.DEMO_MODE) {
+        ctx.addIssue({ code: 'custom', message: 'OTP_PROVIDER=console is not allowed in production (unless DEMO_MODE=true)' });
+      }
       for (const k of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'OTP_HMAC_SECRET'] as const) {
         if (e[k].startsWith('change-me')) ctx.addIssue({ code: 'custom', message: `${k} still has the example value` });
       }

@@ -66,7 +66,7 @@ export async function requestOtp(phone: string, purpose: OtpPurpose): Promise<Ot
     purgeAt: new Date(now.getTime() + 3600_000),
   });
   await getOtpProvider().send(phone, code, purpose);
-  const exposeCode = env.OTP_PROVIDER === 'console' && !isProd;
+  const exposeCode = env.OTP_PROVIDER === 'console' && (!isProd || env.DEMO_MODE);
   return { sent: true, resendAfter: OTP_RESEND_SECONDS, ...(exposeCode ? { devCode: code } : {}) };
 }
 

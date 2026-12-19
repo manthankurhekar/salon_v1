@@ -99,6 +99,10 @@ scripts/        Local MongoDB/Redis start/stop
 - **Plans, featured listings, commission rules, coupons and promotions** all live in the database
   (admin API under `/api/v1/admin`).
 
+## Putting it online
+
+See [DEPLOY.md](DEPLOY.md): free hosting on Render + MongoDB Atlas, so it works on your phone with the laptop off.
+
 ## Turning on real providers later
 
 All of these are off by default and need paid or registered accounts, so they are **not** set up:

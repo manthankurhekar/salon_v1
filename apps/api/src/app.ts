@@ -1,6 +1,8 @@
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import mongoose from 'mongoose';
@@ -73,6 +75,36 @@ export function createApp(): Express {
   for (const r of apiRouters) app.use('/api/v1', r.router);
 
   app.use('/api', notFoundHandler);
+  if (env.WEB_DIST_DIR) serveWebApp(app, path.resolve(process.cwd(), env.WEB_DIST_DIR));
   app.use(errorHandler);
   return app;
+}
+
+/**
+ * Serves the built web app from the same address as the API. Hashed files (assets/) are cached for a year;
+ * index.html and the service worker are never cached, so a new deploy is picked up on the next visit.
+ * Any other path gets index.html, so links like /salons/luxe-co-studio work when opened directly.
+ */
+function serveWebApp(app: Express, dir: string): void {
+  const index = path.join(dir, 'index.html');
+  if (!existsSync(index)) {
+    logger.warn({ dir }, 'WEB_DIST_DIR has no index.html; the web app is not served');
+    return;
+  }
+  const noCache = 'no-cache';
+  app.use(
+    express.static(dir, {
+      index: false,
+      setHeaders(res, file) {
+        const rel = path.relative(dir, file);
+        if (rel.startsWith(`assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        else res.setHeader('Cache-Control', noCache);
+      },
+    }),
+  );
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    res.setHeader('Cache-Control', noCache);
+    res.sendFile(index);
+  });
 }

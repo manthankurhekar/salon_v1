@@ -10,7 +10,8 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { env } from '../src/config/env';
 import { clock } from '../src/lib/clock';
-import { ensureIndexes } from '../src/lib/db';
+import { randomBytes } from 'node:crypto';
+import { connectOptionsFor, ensureIndexes } from '../src/lib/db';
 import { InlineQueue, setQueue } from '../src/lib/queue';
 import {
   Area, CommissionRule, Coupon, ListingProduct, Notification, Plan, Promotion, Review, Salon, SalonListing, Service, Staff, User,
@@ -19,6 +20,10 @@ import { completeBooking, startBooking } from '../src/modules/appointments/appoi
 import { createAppointment } from '../src/modules/appointments/booking.service';
 
 const TZ = 'Asia/Kolkata';
+const LOCAL = ['127.0.0.1', 'localhost'].includes(new URL(env.MONGO_URL.replace('mongodb://', 'http://')).hostname);
+/** Local demo: easy passwords. A hosted database is on the internet, so it gets random ones (printed once). */
+const pick = (easy: string) => (LOCAL ? easy : randomBytes(9).toString('base64url'));
+const PW = { owner: pick('salon1234'), staff: pick('staff1234'), admin: pick('admin1234') };
 const realNow = new Date();
 const TODAY = todayIn(TZ, realNow);
 const at = (date: string, time: string) => zonedToUtc(date, time, TZ);
@@ -135,8 +140,11 @@ function keywords(name: string, services: string[], categories: string[]): strin
 
 async function main(): Promise<void> {
   const host = new URL(env.MONGO_URL.replace('mongodb://', 'http://')).hostname;
-  if (!['127.0.0.1', 'localhost'].includes(host)) throw new Error(`Refusing to wipe a non-local database (${host})`);
-  await mongoose.connect(env.MONGO_URL, { autoIndex: false, autoCreate: false });
+  if (!LOCAL && process.env.SEED_ALLOW_REMOTE !== 'yes') {
+    throw new Error(`Refusing to wipe a non-local database (${host}). To seed it anyway: SEED_ALLOW_REMOTE=yes`);
+  }
+  if (!LOCAL) console.log(`Seeding the REMOTE database at ${host} (everything in it is deleted first)`);
+  await mongoose.connect(env.MONGO_URL, { autoIndex: false, autoCreate: false, ...connectOptionsFor(env.MONGO_URL) });
   await mongoose.connection.dropDatabase();
   await ensureIndexes();
   setQueue(new InlineQueue()); // no real messages for demo data
@@ -159,7 +167,7 @@ async function main(): Promise<void> {
   await Promotion.create({ label: 'Special offer', title: '20% off your first booking', subtitle: 'Use code FIRST20 at checkout', couponCode: 'FIRST20', validFrom: '2026-01-01', validTo: '2027-12-31' });
 
   const pw = (s: string) => bcrypt.hashSync(s, 10);
-  await User.create({ accountType: 'business', role: 'admin', name: 'Platform Admin', phone: '+919876500000', email: 'admin@salonos.dev', passwordHash: pw('admin1234'), phoneVerifiedAt: realNow });
+  await User.create({ accountType: 'business', role: 'admin', name: 'Platform Admin', phone: '+919876500000', email: 'admin@salonos.dev', passwordHash: pw(PW.admin), phoneVerifiedAt: realNow });
 
   const customers = await User.insertMany(
     CUSTOMER_NAMES.map((name, i) => ({
@@ -174,7 +182,7 @@ async function main(): Promise<void> {
     const owner = await User.create({
       accountType: 'business', role: 'owner', name: isLuxe ? 'Priya Shah' : `${s.name} Owner`,
       phone: `+9198765000${String(si + 1).padStart(2, '0')}`, email: isLuxe ? 'priya@salonos.dev' : `owner${si + 1}@salonos.dev`,
-      passwordHash: pw('salon1234'), phoneVerifiedAt: realNow,
+      passwordHash: pw(PW.owner), phoneVerifiedAt: realNow,
     });
     const ratings = s.rating;
     const salon = await Salon.create({
@@ -217,7 +225,7 @@ async function main(): Promise<void> {
       if (isLuxe) {
         const u = await User.create({
           accountType: 'business', role: 'staff', name: st.name, phone: `+9198765001${i + 1}`, email: `${st.name.toLowerCase()}@salonos.dev`,
-          passwordHash: pw('staff1234'), salonId: salon._id, staffId: staff._id, mustChangePassword: false,
+          passwordHash: pw(PW.staff), salonId: salon._id, staffId: staff._id, mustChangePassword: false,
         });
         await Staff.updateOne({ _id: staff._id }, { $set: { userId: u._id, phone: u.phone } });
       }
@@ -302,11 +310,11 @@ async function main(): Promise<void> {
   await Notification.updateMany({ status: 'queued' }, { $set: { status: 'skipped', error: 'seed data' } });
 
   console.log(`
-Done. Logins (local demo only):
-  Owner   priya@salonos.dev  (or 9876500001)  password salon1234   → /biz
-  Staff   rohan@salonos.dev  (or 9876500011)  password staff1234   → /biz (Rohan's own calendar)
-  Admin   admin@salonos.dev                   password admin1234   → API /admin/*
-  Customer: any Indian mobile → OTP is printed in the API console and shown on screen in dev.
+Done. Logins${LOCAL ? ' (local demo only)' : ' (save these now: they are random and not shown again)'}:
+  Owner   priya@salonos.dev  (or 9876500001)  password ${PW.owner}   → /biz
+  Staff   rohan@salonos.dev  (or 9876500011)  password ${PW.staff}   → /biz (Rohan's own calendar)
+  Admin   admin@salonos.dev                   password ${PW.admin}   → API /admin/*
+  Customer: any Indian mobile → the login code is shown on screen (dev or DEMO_MODE).
             Seeded customer with history: 9820000010 (Aarav K.)
 `);
   await mongoose.disconnect();

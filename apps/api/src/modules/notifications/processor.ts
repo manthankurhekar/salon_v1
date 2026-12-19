@@ -45,7 +45,7 @@ async function chooseChannel(userId: Types.ObjectId | null | undefined): Promise
   const p = getMessagingProviders();
   if (wa && p.whatsapp.enabled) return { channel: 'whatsapp', provider: p.whatsapp };
   if (sms && p.sms.enabled) return { channel: 'sms', provider: p.sms };
-  if (!isProd && p.console.enabled) return { channel: 'console', provider: p.console };
+  if ((!isProd || env.DEMO_MODE) && p.console.enabled) return { channel: 'console', provider: p.console };
   return { skip: 'no provider' };
 }
 

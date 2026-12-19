@@ -3,9 +3,16 @@ import { logger } from './logger';
 
 export const SLOT_INDEX_NAME = 'uniq_stylist_slot';
 
+/** Database name: the one in the URL, else "salonos" (Atlas connection strings usually have none). */
+export function connectOptionsFor(url: string): { dbName?: string } {
+  const afterHost = url.replace(/^mongodb(\+srv)?:\/\/[^/]*/, '');
+  const name = afterHost.replace(/^\//, '').split('?')[0] ?? '';
+  return name ? {} : { dbName: 'salonos' };
+}
+
 export async function connectDb(url: string): Promise<void> {
   mongoose.set('strictQuery', true);
-  await mongoose.connect(url, { autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 8000 });
+  await mongoose.connect(url, { autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 8000, ...connectOptionsFor(url) });
   await ensureIndexes();
   logger.info('MongoDB connected');
 }
