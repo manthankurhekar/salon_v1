@@ -28,6 +28,8 @@ const schema = z
     RAZORPAY_WEBHOOK_SECRET: z.string().default(''),
     QUEUE_DRIVER: z.enum(['bullmq', 'inline']).default('bullmq'),
     RATE_LIMIT_STORE: z.enum(['redis', 'memory']).default('redis'),
+    /** Express 'trust proxy': which proxy may set X-Forwarded-For. 'loopback' = only a proxy on this machine (Vite in dev). */
+    TRUST_PROXY: z.string().default('loopback'),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   })
   .superRefine((e, ctx) => {

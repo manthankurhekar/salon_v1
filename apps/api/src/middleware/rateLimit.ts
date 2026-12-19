@@ -14,7 +14,7 @@ function store(prefix: string) {
   });
 }
 
-function limiter(prefix: string, windowMs: number, limit: number): RequestHandler {
+function limiter(prefix: string, windowMs: number, limit: number, extra: Partial<Parameters<typeof rateLimit>[0]> = {}): RequestHandler {
   return rateLimit({
     windowMs,
     limit: isTest ? 10_000 : limit,
@@ -22,10 +22,16 @@ function limiter(prefix: string, windowMs: number, limit: number): RequestHandle
     legacyHeaders: false,
     store: store(prefix),
     handler: (_req, _res, next) => next(Errors.rateLimited()),
+    ...extra,
   });
 }
 
 /** Per IP. Per-phone OTP limits live in the auth service. */
 export const otpLimiter = limiter('otp', 10 * 60_000, 20);
 export const loginLimiter = limiter('login', 10 * 60_000, 30);
+/** Per account: 10 wrong passwords in 15 minutes locks that login for the rest of the window, whatever the IP. */
+export const loginAccountLimiter = limiter('login-acct', 15 * 60_000, 10, {
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `acct:${String((req.body as { identifier?: unknown } | undefined)?.identifier ?? '').trim().toLowerCase()}`,
+});
 export const bookingLimiter = limiter('booking', 10 * 60_000, 60);

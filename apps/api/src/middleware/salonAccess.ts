@@ -37,7 +37,8 @@ export function requireSalonAccess(...allowed: Array<'owner' | 'staff'>) {
       return next();
     }
     if (auth.role === 'staff' && allowed.includes('staff')) {
-      const user = await User.findById(auth.userId).select('salonId staffId status').lean();
+      const user = await User.findById(auth.userId).select('salonId staffId status mustChangePassword').lean();
+      if (user?.mustChangePassword) throw Errors.forbidden('Please change your temporary password first');
       if (user && user.status === 'active' && String(user.salonId) === salonId && user.staffId) {
         const staff = await Staff.findOne({ _id: user.staffId, salonId, active: true }).select('_id').lean();
         if (staff) {

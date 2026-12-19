@@ -4,6 +4,7 @@ import { Types, type ClientSession } from 'mongoose';
 import { clock } from '../../lib/clock';
 import { isSlotConflict, withTxn } from '../../lib/db';
 import { AppError, Errors } from '../../lib/errors';
+import { Coupon } from '../business/business.models';
 import { accrueCommission } from '../business/commission.service';
 import { recordVisit } from '../customers/salonCustomer.service';
 import { notifications } from '../notifications/notifications.service';
@@ -94,6 +95,10 @@ export async function transition(id: string, o: TransitionOpts): Promise<Appoint
     if (END_STATUSES.includes(o.to)) {
       await SlotBlock.deleteMany({ appointmentId: updated._id, slotStart: { $gte: now } }, { session });
     }
+    if (updated.couponCode && ['cancelled', 'rejected', 'expired'].includes(o.to)) {
+      // the visit never happened, so the coupon use is given back
+      await Coupon.updateOne({ code: updated.couponCode, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }, { session });
+    }
     if (o.to === 'completed') {
       if (updated.customer?.salonCustomerId) await recordVisit(session, String(updated.customer.salonCustomerId), now, updated.totalPaise);
       await accrueCommission(session, updated);
@@ -115,16 +120,32 @@ export function rejectBooking(id: string, actor: Actor, scope: Scope, reason?: s
   return transition(id, { from: ['pending'], to: 'rejected', actor, scope, event: 'rejected', cancellation: { by: 'salon', reason } });
 }
 
+/** A booking can be started (or completed straight away) up to this long before its start time. */
+export const EARLY_START_MIN = 30;
+const earliestStartCutoff = () => new Date(clock.now().getTime() + EARLY_START_MIN * 60_000);
+
 export function startBooking(id: string, actor: Actor, scope: Scope) {
-  return transition(id, { from: ['confirmed'], to: 'in_progress', actor, scope, event: null });
+  return transition(id, {
+    from: ['confirmed'], to: 'in_progress', actor, scope, event: null,
+    extraFilter: { startAt: { $lte: earliestStartCutoff() } },
+    extraFailMessage: `You can start a booking at most ${EARLY_START_MIN} minutes before its time`,
+  });
 }
 
 export function completeBooking(id: string, actor: Actor, scope: Scope) {
-  return transition(id, { from: ['confirmed', 'in_progress'], to: 'completed', actor, scope, event: 'completed' });
+  return transition(id, {
+    from: ['confirmed', 'in_progress'], to: 'completed', actor, scope, event: 'completed',
+    extraFilter: { $or: [{ status: 'in_progress' }, { startAt: { $lte: earliestStartCutoff() } }] },
+    extraFailMessage: 'This booking has not started yet',
+  });
 }
 
 export function noShowBooking(id: string, actor: Actor, scope: Scope) {
-  return transition(id, { from: ['confirmed'], to: 'no_show', actor, scope, event: null });
+  return transition(id, {
+    from: ['confirmed'], to: 'no_show', actor, scope, event: null,
+    extraFilter: { startAt: { $lte: clock.now() } },
+    extraFailMessage: 'You can mark a no-show only after the booking time has started',
+  });
 }
 
 export function salonCancelBooking(id: string, actor: Actor, scope: Scope, reason?: string) {

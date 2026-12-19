@@ -27,6 +27,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   }
   const status = (err as { status?: number; statusCode?: number })?.status ?? (err as { statusCode?: number })?.statusCode;
   if (status === 413) return send(res, 413, { error: { code: 'BAD_REQUEST', message: 'Request is too large' } });
+  if (status && status >= 400 && status < 500) return send(res, status, { error: { code: 'BAD_REQUEST', message: 'Bad request' } });
   if (errCode(err) === 11000) {
     return send(res, 409, { error: { code: 'CONFLICT', message: 'This already exists' } });
   }

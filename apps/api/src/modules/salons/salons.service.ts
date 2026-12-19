@@ -15,6 +15,7 @@ import { isDuplicateOn, withTxn } from '../../lib/db';
 import { Errors } from '../../lib/errors';
 import { oid, slugify } from '../../lib/ids';
 import { ACCESS_TTL_SECONDS, signAccessToken } from '../../middleware/auth';
+import { Plan } from '../business/business.models';
 import { Service } from '../services/service.model';
 import { Staff } from '../staff/staff.model';
 import { User } from '../users/user.model';
@@ -97,6 +98,7 @@ export async function createSalon(ownerUserId: string, input: CreateSalonInput):
 
   const salonId = new Types.ObjectId();
   const categories = orderCategories(input.categories ?? []);
+  const freePlan = await Plan.findOne({ code: 'free', active: true }).select('_id').lean();
   const base = {
     _id: salonId,
     ownerId: owner._id,
@@ -111,6 +113,7 @@ export async function createSalon(ownerUserId: string, input: CreateSalonInput):
     searchKeywords: buildSearchKeywords(input.name, [], categories),
     invoicePrefix: invoicePrefixOf(input.name),
     status: 'draft' as const,
+    subscription: { planId: freePlan?._id ?? null, status: 'active' as const, currentPeriodEnd: null },
   };
 
   // A slug taken between our check and the insert only makes us pick the next suffix.

@@ -231,7 +231,16 @@ describe('staff login', () => {
     const login = await http().post('/api/v1/auth/login').send({ identifier: phone, password: 'temp-pass-123' });
     expect(login.status).toBe(200);
     expect(login.body.user).toMatchObject({ role: 'staff', mustChangePassword: true, staffId: created.body.id, salonId: f.salonId });
-    const mine = await http().get(`/api/v1/biz/salons/${f.salonId}/staff`).set(bearer(login.body.accessToken));
+    // still on the temporary password: salon data is locked until it is changed
+    const locked = await http().get(`/api/v1/biz/salons/${f.salonId}/staff`).set(bearer(login.body.accessToken));
+    expect(locked.status).toBe(403);
+    const changed = await http()
+      .post('/api/v1/auth/password')
+      .set(bearer(login.body.accessToken))
+      .send({ currentPassword: 'temp-pass-123', newPassword: 'my-own-pass-456' });
+    expect(changed.status).toBe(200);
+    expect(changed.body.user).toMatchObject({ mustChangePassword: false });
+    const mine = await http().get(`/api/v1/biz/salons/${f.salonId}/staff`).set(bearer(changed.body.accessToken));
     expect(mine.body.map((s: { id: string }) => s.id)).toEqual([created.body.id]);
 
     expect((await http().post(url).set(bearer(f.owner.token)).send({ phone: uniquePhone(), tempPassword: 'temp-pass-123' })).status).toBe(409);

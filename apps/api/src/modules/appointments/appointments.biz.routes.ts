@@ -20,4 +20,4 @@ export const appointmentsBizRouter = new ApiRouter()
   .route({ method: 'post', path: `${base}/:id/complete`, tag, summary: 'Mark completed (frees any remaining time)', secure: true, middleware: ownerOrStaff, schemas: item, handler: c.complete })
   .route({ method: 'post', path: `${base}/:id/no-show`, tag, summary: 'Mark no-show (frees any remaining time)', secure: true, middleware: ownerOrStaff, schemas: item, handler: c.noShow })
   .route({ method: 'post', path: `${base}/:id/cancel`, tag, summary: 'Cancel (owner can always cancel)', secure: true, middleware: ownerOnly, schemas: { params: salonItemParams, body: cancelBody }, handler: c.cancel })
-  .route({ method: 'post', path: `${base}/:id/reschedule`, tag, summary: 'Move to another time/stylist', secure: true, middleware: ownerOrStaff, schemas: { params: salonItemParams, body: ownerRescheduleBody }, handler: c.reschedule });
+  .route({ method: 'post', path: `${base}/:id/reschedule`, tag, summary: 'Move to another time/stylist (owner only)', secure: true, middleware: ownerOnly, schemas: { params: salonItemParams, body: ownerRescheduleBody }, handler: c.reschedule });

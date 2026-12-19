@@ -9,7 +9,9 @@ import type {
   refreshBody,
 } from '@salonos/shared';
 import type { Ctx } from '../../lib/http';
+import { User, type UserDoc } from '../users/user.model';
 import * as auth from './auth.service';
+import { issueSession } from './session';
 
 export const requestOtp = ({ body }: Ctx<{ body: typeof otpRequestBody }>) => auth.requestOtp(body.phone, body.purpose);
 
@@ -26,8 +28,11 @@ export const logout = async ({ body, req, res }: Ctx<{ body: typeof refreshBody 
   await auth.logout(res, body.realm, req.cookies?.[auth.cookieName(body.realm)]);
 };
 
-export const changePassword = async ({ body, auth: a }: Ctx<{ body: typeof passwordChangeBody }>) => {
+/** All sessions are signed out; this device gets a fresh session (new refresh cookie + access token). */
+export const changePassword = async ({ body, auth: a, res }: Ctx<{ body: typeof passwordChangeBody }>) => {
   await auth.changePassword(a!.userId, body.currentPassword, body.newPassword);
+  const user = await User.findById(a!.userId).lean();
+  return issueSession(res, user as UserDoc);
 };
 
 export const forgotPassword = ({ body }: Ctx<{ body: typeof passwordForgotBody }>) => auth.requestOtp(body.phone, 'password_reset');

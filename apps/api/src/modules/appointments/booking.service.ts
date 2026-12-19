@@ -10,6 +10,7 @@ import { AppError, Errors } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { getQueue } from '../../lib/queue';
 import { redeemCoupon } from '../business/coupons.service';
+import { getSalonPlanCached, salonHasFeature } from '../business/features';
 import { upsertSalonCustomer } from '../customers/salonCustomer.service';
 import { notifications } from '../notifications/notifications.service';
 import type { SalonDoc } from '../salons/salon.model';
@@ -143,6 +144,8 @@ async function attemptWithStylist(
     name: req.customer.name,
     phone: req.customer.phone,
     userId: req.customer.userId,
+    // a name the owner typed wins; an online booking never renames an existing client
+    overwriteName: req.source !== 'online',
   });
 
   // (c) appointment
@@ -195,6 +198,9 @@ export async function createAppointment(req: BookingRequest): Promise<BookingRes
   }
   const salon = await getSalonById(req.salonId);
   if (req.source === 'online' && salon.status !== 'active') throw Errors.notFound('Salon');
+  if (req.source === 'online' && (await getSalonPlanCached(req.salonId)) && !(await salonHasFeature(req.salonId, 'onlineBooking'))) {
+    throw Errors.forbidden('This salon is not taking online bookings right now');
+  }
   if (req.startAt.getTime() % (SLOT_MINUTES * 60_000) !== 0) throw Errors.badRequest('Start time must be on a 15-minute boundary');
   const services = await loadServices(req.salonId, req.serviceIds);
 

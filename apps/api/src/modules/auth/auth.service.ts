@@ -31,8 +31,9 @@ export const OTP_RESEND_SECONDS = 30;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_MAX_PER_HOUR = 5;
 const BCRYPT_COST = 12;
-// Compared against when the user doesn't exist, so login takes the same time either way.
-const DUMMY_HASH = bcrypt.hashSync('salonos-dummy-password', 4);
+// Compared against when the user doesn't exist, so login takes the same time either way (same cost as real hashes).
+let dummyHash: string | null = null;
+const getDummyHash = () => (dummyHash ??= bcrypt.hashSync('salonos-dummy-password', BCRYPT_COST));
 
 function otpHash(phone: string, purpose: OtpPurpose, code: string): string {
   return createHmac('sha256', env.OTP_HMAC_SECRET).update(`${phone}:${purpose}:${code}`).digest('hex');
@@ -156,7 +157,7 @@ export async function passwordLogin(res: Response, identifier: string, password:
     ? { accountType: 'business', email: id.toLowerCase() }
     : { accountType: 'business', phone: normalizeIndianPhone(id) ?? '__none__' };
   const user = await User.findOne(query).lean();
-  const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  const ok = await bcrypt.compare(password, user?.passwordHash ?? getDummyHash());
   if (!user || !user.passwordHash || !ok) throw Errors.unauthenticated('Wrong email/phone or password');
   if (user.status !== 'active') throw Errors.forbidden('This account is disabled');
   await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: clock.now() } });
@@ -203,6 +204,7 @@ export async function changePassword(userId: string, current: string, next: stri
   if (!user?.passwordHash) throw Errors.forbidden();
   if (!(await bcrypt.compare(current, user.passwordHash))) throw Errors.badRequest('Current password is wrong');
   await User.updateOne({ _id: userId }, { $set: { passwordHash: await bcrypt.hash(next, BCRYPT_COST), mustChangePassword: false } });
+  await revokeAllForUser(userId); // other devices must log in again; the caller gets a fresh session
 }
 
 export async function resetPassword(phone: string, code: string, newPassword: string): Promise<void> {
